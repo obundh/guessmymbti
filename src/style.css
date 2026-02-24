@@ -240,6 +240,28 @@ body {
   font-size: 0.85rem;
 }
 
+.handoff-box,
+.wait-box {
+  border-radius: 10px;
+  border: 1px solid #d1e8e2;
+  background: #f8fffd;
+  padding: 10px;
+  margin-bottom: 10px;
+}
+
+.handoff-box p,
+.wait-box p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+
+.handoff-box p + p,
+.wait-box p + p {
+  margin-top: 4px;
+}
+
 .field-row {
   display: grid;
   gap: 6px;

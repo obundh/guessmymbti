@@ -21,7 +21,16 @@ const MBTI_TYPES = [
 
 type MbtiType = (typeof MBTI_TYPES)[number]
 type MbtiLetter = 'E' | 'I' | 'S' | 'N' | 'T' | 'F' | 'J' | 'P'
-type Screen = 'home' | 'realitySetup' | 'realityPlay' | 'twentySetup' | 'twentyPlay' | 'result'
+type Screen =
+  | 'home'
+  | 'realitySetup'
+  | 'realityPlay'
+  | 'twentySetup'
+  | 'twentyHandoff'
+  | 'twentyPlay'
+  | 'twentyGuess'
+  | 'twentyWait'
+  | 'result'
 type Mode = 'reality' | 'twenty'
 
 type MbtiPair = {
@@ -356,13 +365,6 @@ function createEmptyScores(): Record<MbtiLetter, number> {
   return { E: 0, I: 0, S: 0, N: 0, T: 0, F: 0, J: 0, P: 0 }
 }
 
-function deriveMbti(scores: Record<MbtiLetter, number>): MbtiType {
-  const letters = MBTI_PAIRS.map((pair) =>
-    scores[pair.left] >= scores[pair.right] ? pair.left : pair.right,
-  )
-  return letters.join('') as MbtiType
-}
-
 function describeTopAxis(scores: Record<MbtiLetter, number>): string {
   const sorted = MBTI_PAIRS.map((pair) => {
     const leftScore = scores[pair.left]
@@ -416,6 +418,7 @@ function App() {
   const [twentyQuestionIndex, setTwentyQuestionIndex] = useState(0)
   const [twentyScores, setTwentyScores] = useState<Record<MbtiLetter, number>>(createEmptyScores())
   const [twentyAnswers, setTwentyAnswers] = useState<number[]>([])
+  const [twentyGuess, setTwentyGuess] = useState<MbtiType>('ENFP')
 
   const [result, setResult] = useState<ResultState | null>(null)
   const [revealStep, setRevealStep] = useState(0)
@@ -481,6 +484,10 @@ function App() {
     setResult(null)
     setRevealStep(0)
     setRealityFinished(false)
+    setTwentyQuestionIndex(0)
+    setTwentyScores(createEmptyScores())
+    setTwentyAnswers([])
+    setTwentyGuess('ENFP')
   }
 
   function openRealitySetup() {
@@ -489,6 +496,10 @@ function App() {
   }
 
   function openTwentySetup() {
+    setTwentyQuestionIndex(0)
+    setTwentyScores(createEmptyScores())
+    setTwentyAnswers([])
+    setTwentyGuess('ENFP')
     setScreen('twentySetup')
   }
 
@@ -542,6 +553,11 @@ function App() {
     setTwentyQuestionIndex(0)
     setTwentyScores(createEmptyScores())
     setTwentyAnswers([])
+    setTwentyGuess('ENFP')
+    setScreen('twentyHandoff')
+  }
+
+  function startTwentyPlay() {
     setScreen('twentyPlay')
   }
 
@@ -559,19 +575,26 @@ function App() {
 
     const isLast = twentyQuestionIndex === TWENTY_QUESTIONS.length - 1
     if (isLast) {
-      const guessedMbti = deriveMbti(nextScores)
-      setResult({
-        mode: 'twenty',
-        guess: guessedMbti,
-        actual: actualMbti,
-        meta: `${TWENTY_QUESTIONS.length}문항 완료, ${describeTopAxis(nextScores)}`,
-      })
-      setRevealStep(0)
-      setScreen('result')
+      setScreen('twentyGuess')
       return
     }
 
     setTwentyQuestionIndex((current) => current + 1)
+  }
+
+  function submitTwentyGuess() {
+    setScreen('twentyWait')
+  }
+
+  function revealTwentyResult() {
+    setResult({
+      mode: 'twenty',
+      guess: twentyGuess,
+      actual: actualMbti,
+      meta: `${TWENTY_QUESTIONS.length}문항 완료, ${describeTopAxis(twentyScores)}`,
+    })
+    setRevealStep(0)
+    setScreen('result')
   }
 
   return (
@@ -637,7 +660,10 @@ function App() {
               <article className="mode-card">
                 <p className="mode-pill">사람 VS 사람</p>
                 <h2>스무고개 모드</h2>
-                <p>4지선다 20문답으로 빠르게 서로의 성향을 파악하는 아이스브레이킹 모드입니다.</p>
+                <p>
+                  B가 비밀 MBTI를 먼저 설정하고 A가 질문을 진행한 뒤, 마지막에 A가 B의 MBTI를 추정하는
+                  전달형 모드입니다.
+                </p>
                 <button className="secondary-btn" onClick={openTwentySetup} type="button">
                   스무고개 시작
                 </button>
@@ -778,13 +804,13 @@ function App() {
 
         {screen === 'twentySetup' && (
           <section className="flow-card">
-            <h2>스무고개 설정</h2>
+            <h2>스무고개 비밀 설정</h2>
             <p className="pvp-note">
-              사람 A가 실제 MBTI를 입력하고, 사람 B가 질문에 대한 답을 받아 추리합니다.
+              A의 폰을 B에게 먼저 건네주세요. B가 자신의 MBTI를 비밀로 설정한 뒤 A에게 다시 넘깁니다.
             </p>
 
             <div className="field-row">
-              <label htmlFor="twenty-answer">사람 A 실제 MBTI</label>
+              <label htmlFor="twenty-answer">B의 실제 MBTI (비밀)</label>
               <select
                 id="twenty-answer"
                 value={actualMbti}
@@ -800,10 +826,26 @@ function App() {
 
             <div className="action-row">
               <button className="primary-btn" onClick={startTwentyMode} type="button">
-                질문 시작
+                B 설정 완료
               </button>
               <button className="ghost-btn" onClick={resetToHome} type="button">
                 홈으로
+              </button>
+            </div>
+          </section>
+        )}
+
+        {screen === 'twentyHandoff' && (
+          <section className="flow-card">
+            <h2>A에게 폰 전달</h2>
+            <div className="handoff-box">
+              <p>1. B는 설정을 마쳤습니다.</p>
+              <p>2. 이제 A가 폰을 받아 스무고개를 진행하세요.</p>
+              <p>3. 질문은 A가 보고, 답변은 B가 말해줍니다.</p>
+            </div>
+            <div className="action-row">
+              <button className="primary-btn" onClick={startTwentyPlay} type="button">
+                A 준비 완료, 질문 시작
               </button>
             </div>
           </section>
@@ -830,6 +872,49 @@ function App() {
                   <span>{option.text}</span>
                 </button>
               ))}
+            </div>
+          </section>
+        )}
+
+        {screen === 'twentyGuess' && (
+          <section className="flow-card">
+            <h2>A의 최종 추정 입력</h2>
+            <p className="pvp-note">
+              A가 지금까지의 답변을 바탕으로 B의 MBTI를 선택하세요.
+            </p>
+            <div className="field-row">
+              <label htmlFor="twenty-guess">A가 추정한 B의 MBTI</label>
+              <select
+                id="twenty-guess"
+                value={twentyGuess}
+                onChange={(event) => setTwentyGuess(event.target.value as MbtiType)}
+              >
+                {MBTI_TYPES.map((mbti) => (
+                  <option key={mbti} value={mbti}>
+                    {mbti}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="action-row">
+              <button className="primary-btn" onClick={submitTwentyGuess} type="button">
+                추정 제출
+              </button>
+            </div>
+          </section>
+        )}
+
+        {screen === 'twentyWait' && (
+          <section className="flow-card">
+            <h2>B의 결과 확인 대기</h2>
+            <div className="wait-box">
+              <p>A의 추정이 제출되었습니다.</p>
+              <p>이제 폰을 B에게 다시 건네고 결과를 공개하세요.</p>
+            </div>
+            <div className="action-row">
+              <button className="secondary-btn" onClick={revealTwentyResult} type="button">
+                B가 결과 보기
+              </button>
             </div>
           </section>
         )}
